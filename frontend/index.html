@@ -3,108 +3,455 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>¿Abandonará el socio?</title>
+  <title>Predictor de abandono · Asistente</title>
   <style>
-    body { font-family: Arial, sans-serif; background: #f2f4f8; margin: 0; padding: 24px; color: #1f2937; }
-    .tarjeta { max-width: 460px; margin: 0 auto; background: #fff; padding: 24px; border-radius: 12px;
-               box-shadow: 0 2px 10px rgba(0,0,0,.1); }
-    h1 { font-size: 22px; margin-top: 0; }
-    label { display: block; margin-top: 12px; font-size: 14px; font-weight: bold; }
-    input, select { width: 100%; padding: 8px; margin-top: 4px; box-sizing: border-box;
-                    border: 1px solid #cbd5e1; border-radius: 6px; font-size: 15px; }
-    button { width: 100%; margin-top: 20px; padding: 12px; font-size: 16px; color: #fff;
-             background: #2563eb; border: 0; border-radius: 8px; cursor: pointer; }
-    button:hover { background: #1d4ed8; }
-    button:disabled { opacity: .5; cursor: wait; }
-    #resultado { margin-top: 20px; padding: 16px; border-radius: 8px; display: none; font-size: 16px; }
-    .riesgo { background: #fee2e2; color: #991b1b; }
-    .fiel { background: #dcfce7; color: #166534; }
-    .error { background: #fef9c3; color: #854d0e; }
-    .asistente { margin-bottom: 18px; padding: 14px; background: #f8fafc; border: 1px solid #e2e8f0;
-                 border-radius: 10px; }
-    .asistente h2 { font-size: 16px; margin: 0 0 6px; }
-    .asistente p { font-size: 13px; color: #475569; margin: 0 0 8px; }
-    .asistente textarea { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid #cbd5e1;
-                          border-radius: 6px; font-size: 15px; font-family: inherit; }
-    .asistente button { margin-top: 8px; padding: 10px; font-size: 15px; }
-    #respuesta-asistente { margin-top: 10px; font-size: 14px; white-space: pre-wrap; }
-    .separador { text-align: center; font-size: 13px; color: #64748b; margin: 16px 0 4px; }
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html, body { height: 100%; margin: 0; }
+    body { font-family: "Segoe UI", system-ui, Arial, sans-serif; background: #e9eef5; color: #1f2937; }
+
+    /* ---------- Estructura: vista principal + barra vertical de iconos a la derecha ---------- */
+    .app { display: flex; height: 100vh; height: 100dvh; }
+
+    .rail { width: 80px; flex-shrink: 0; background: #ffffff; border-left: 1px solid #e2e8f0;
+            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; }
+    .rail button { width: 56px; height: 56px; border: 0; border-radius: 50%; color: #fff; cursor: pointer;
+                   display: grid; place-items: center; opacity: .55; transform: scale(.9);
+                   box-shadow: 0 4px 12px rgba(15, 23, 42, .2); transition: opacity .2s, transform .2s; }
+    .rail button:hover { opacity: .85; }
+    .rail button.activo { opacity: 1; transform: scale(1); box-shadow: 0 0 0 4px #fff, 0 0 0 6px #a334fa55; }
+    .rail button:focus-visible { outline: 3px solid #0084ff; outline-offset: 3px; }
+    .rail svg { width: 26px; height: 26px; }
+    .btn-chat { background: linear-gradient(135deg, #25d366, #128c7e); }
+    .btn-formulario { background: linear-gradient(135deg, #a334fa, #0084ff); }
+
+    /* ---------- Chat estilo WhatsApp ---------- */
+    .principal { flex: 1; min-width: 0; display: flex; flex-direction: column;
+                 background-color: #eef3ef;
+                 background-image: radial-gradient(rgba(100, 116, 139, .09) 1px, transparent 1px);
+                 background-size: 18px 18px; }
+
+    .cabecera { display: flex; align-items: center; gap: 12px; padding: 12px 16px;
+                background: #ffffff; border-bottom: 1px solid #e2e8f0; }
+    .cabecera .titulo { flex: 1; min-width: 0; }
+    .cabecera h1 { font-size: 16px; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cabecera small { display: block; font-size: 12px; color: #64748b; margin-top: 2px; }
+    .cabecera .corto { display: none; }
+    .cabecera .nueva { margin-left: auto; background: #fff; color: #334155; border: 1px solid #cbd5e1;
+                       border-radius: 16px; padding: 6px 12px; font-size: 13px; cursor: pointer; white-space: nowrap; }
+    .cabecera .nueva:hover { background: #f1f5f9; }
+
+    .avatar { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center;
+              flex-shrink: 0; }
+    .avatar svg { width: 20px; height: 20px; }
+    .avatar.ia { background: linear-gradient(135deg, #25d366, #128c7e); color: #fff; }
+    .avatar.usuario { background: #cbd5e1; color: #334155; }
+
+    .mensajes { flex: 1; overflow-y: auto; padding: 18px 14px; display: flex; flex-direction: column; gap: 10px; }
+    .fila { display: flex; align-items: flex-end; gap: 8px; }
+    .fila.usuario { justify-content: flex-start; }   /* usuario a la izquierda */
+    .fila.ia { justify-content: flex-end; }          /* IA a la derecha */
+
+    .burbuja { max-width: min(78%, 560px); padding: 9px 12px 6px; border-radius: 14px;
+               box-shadow: 0 1px 1px rgba(15, 23, 42, .12); font-size: 15px; line-height: 1.45; }
+    .fila.usuario .burbuja { background: #ffffff; border-bottom-left-radius: 4px; }
+    .fila.ia .burbuja { background: #dcf8c6; border-bottom-right-radius: 4px; }
+    .texto { white-space: pre-wrap; word-wrap: break-word; }
+    .hora { font-size: 11px; color: #64748b; text-align: right; margin-top: 3px; }
+
+    .tarjeta-resultado { margin: 8px 0 2px; padding: 10px 12px; border-radius: 10px; font-size: 14px; }
+    .tarjeta-resultado.riesgo { background: #fee2e2; color: #991b1b; }
+    .tarjeta-resultado.fiel { background: #d1fae5; color: #065f46; }
+    .ir-formulario { margin-top: 6px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px;
+                     padding: 6px 10px; font-size: 13px; color: #1e40af; cursor: pointer; }
+    .ir-formulario:hover { background: #f1f5f9; }
+
+    .puntos span { display: inline-block; width: 7px; height: 7px; margin: 0 2px; border-radius: 50%;
+                   background: #64748b; animation: rebote 1.2s infinite; }
+    .puntos span:nth-child(2) { animation-delay: .2s; }
+    .puntos span:nth-child(3) { animation-delay: .4s; }
+    @keyframes rebote { 0%, 80%, 100% { transform: translateY(0); opacity: .4; }
+                        40% { transform: translateY(-4px); opacity: 1; } }
+
+    .entrada { display: flex; align-items: flex-end; gap: 8px; padding: 10px 12px;
+               background: #f0f2f5; border-top: 1px solid #e2e8f0; }
+    .entrada textarea { flex: 1; resize: none; border: 0; border-radius: 20px; padding: 10px 14px;
+                        font: inherit; font-size: 15px; line-height: 1.4; max-height: 120px;
+                        background: #ffffff; outline: none; }
+    .entrada textarea:focus { box-shadow: 0 0 0 2px #25d36655; }
+    .entrada button { width: 46px; height: 46px; border: 0; border-radius: 50%; flex-shrink: 0; cursor: pointer;
+                      background: linear-gradient(135deg, #25d366, #128c7e); color: #fff;
+                      display: grid; place-items: center; }
+    .entrada button:disabled { opacity: .5; cursor: wait; }
+    .entrada svg { width: 20px; height: 20px; }
+    .entrada .mic { background: #ffffff; color: #128c7e; border: 1px solid #cbd5e1; }
+    .entrada .mic.grabando { background: #ef4444; border-color: #ef4444; color: #ffffff; animation: pulso 1.2s infinite; }
+    @keyframes pulso { 0%, 100% { box-shadow: 0 0 0 0 #ef444466; } 50% { box-shadow: 0 0 0 8px #ef444400; } }
+
+    /* ---------- Formulario ---------- */
+    .vista-formulario { flex: 1; min-width: 0; overflow-y: auto; padding: 28px 16px;
+                        background: #eef3f8; }
+    .tarjeta { max-width: 640px; margin: 0 auto; background: #ffffff; border-radius: 16px; padding: 26px;
+               box-shadow: 0 6px 24px rgba(15, 23, 42, .08); }
+    .tarjeta h2 { font-size: 22px; margin: 0 0 4px; }
+    .tarjeta .sub { color: #64748b; font-size: 14px; margin: 0 0 20px; }
+    .campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px 16px; }
+    .campo { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; color: #334155; }
+    .campo input, .campo select { padding: 11px 12px; border: 1px solid #cbd5e1; border-radius: 10px;
+                                  font-size: 15px; background: #ffffff; color: #1f2937; font-family: inherit; }
+    .campo input:focus, .campo select:focus { outline: none; border-color: #0084ff;
+                                              box-shadow: 0 0 0 3px #0084ff26; }
+    .predecir { margin-top: 22px; width: 100%; padding: 13px; border: 0; border-radius: 12px; font-size: 16px;
+                font-weight: 600; color: #fff; cursor: pointer;
+                background: linear-gradient(135deg, #a334fa, #0084ff); }
+    .predecir:hover { filter: brightness(1.06); }
+    .resultado { margin-top: 18px; padding: 14px 16px; border-radius: 12px; font-size: 15px; line-height: 1.5; }
+    .resultado b { display: block; font-size: 16px; margin-bottom: 4px; }
+    .resultado.riesgo { background: #fee2e2; color: #991b1b; }
+    .resultado.fiel { background: #d1fae5; color: #065f46; }
+    .resultado.error { background: #fef9c3; color: #854d0e; }
+
+    @media (max-width: 600px) {
+      .rail { width: 66px; gap: 16px; }
+      .rail button { width: 50px; height: 50px; }
+      .burbuja { max-width: 86%; }
+      .tarjeta { padding: 18px; }
+      .cabecera { padding: 10px 12px; gap: 8px; }
+      .cabecera .avatar { display: none; }
+      .cabecera .largo { display: none; }
+      .cabecera .corto { display: inline; }
+      .cabecera small { white-space: normal; }
+    }
   </style>
 </head>
 <body>
-  <div class="tarjeta">
-    <h1>¿Abandonará el socio del gimnasio?</h1>
+  <div class="app">
 
-    <section class="asistente">
-      <h2>Asistente</h2>
-      <p>Escribe o pega la descripción del socio (por ejemplo, el texto dictado con Handy) o haz una pregunta.
-         El asistente llena el formulario y calcula el riesgo.</p>
-      <textarea id="texto-asistente" rows="3" maxlength="1000"
-                placeholder="Ej.: Socio con 2 visitas al mes, 3 quejas, plan básico y sin débito automático"></textarea>
-      <button id="boton-asistente" type="button">Analizar con el asistente</button>
-      <div id="respuesta-asistente"></div>
+    <!-- Vista 1: asistente (chat de texto). Es la vista que se abre primero. -->
+    <section id="vista-chat" class="principal">
+      <header class="cabecera">
+        <div class="avatar ia" id="avatar-cabecera"></div>
+        <div class="titulo">
+          <h1>Asistente del predictor</h1>
+          <small>en línea · estimaciones del modelo, no certezas</small>
+        </div>
+        <button id="nueva" class="nueva" type="button"><span class="largo">Nueva conversación</span><span class="corto">Nueva</span></button>
+      </header>
+
+      <div id="mensajes" class="mensajes" aria-live="polite"></div>
+
+      <form class="entrada" id="entrada">
+        <textarea id="texto-chat" rows="1" maxlength="1000"
+                  placeholder="Escribe tu texto..."></textarea>
+        <button id="mic" class="mic" type="button" title="Dictar con el micrófono" aria-label="Dictar con el micrófono">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/></svg>
+        </button>
+        <button id="enviar" type="submit" aria-label="Enviar mensaje">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 20l18-8L3 4v6l12 2-12 2z"/></svg>
+        </button>
+      </form>
     </section>
 
-    <div class="separador">o llena el formulario directamente</div>
+    <!-- Vista 2: formulario tradicional. -->
+    <section id="vista-formulario" class="vista-formulario" hidden>
+      <div class="tarjeta">
+        <h2>¿Abandonará el socio?</h2>
+        <p class="sub">Llena los datos del socio o deja que el asistente los complete.</p>
 
-    <form id="formulario">
-      <label>Visitas al mes (0 a 31)
-        <input type="number" name="visitas_mes" value="2" min="0" max="31" step="any" required></label>
-      <label>Clases grupales al mes
-        <input type="number" name="clases_grupales_mes" value="0" min="0" max="60" required></label>
-      <label>Quejas en los últimos 6 meses
-        <input type="number" name="quejas_6m" value="3" min="0" max="50" required></label>
-      <label>Cuota mensual en S/ (30 a 400)
-        <input type="number" name="cuota_mensual" value="79" min="30" max="400" step="any" required></label>
-      <label>Meses de antigüedad
-        <input type="number" name="meses_antiguedad" value="3" min="0" max="120" step="any" required></label>
-      <label>Plan
-        <select name="plan">
-          <option value="Basico">Básico</option>
-          <option value="Estandar">Estándar</option>
-          <option value="Premium">Premium</option>
-        </select></label>
-      <label>¿Paga con débito automático?
-        <select name="pago_automatico">
-          <option value="No">No</option>
-          <option value="Si">Sí</option>
-        </select></label>
+        <form id="formulario">
+          <div class="campos">
+            <label class="campo">Visitas al mes (0 a 31)
+              <input type="number" name="visitas_mes" value="2" min="0" max="31" step="any" required></label>
+            <label class="campo">Clases grupales al mes
+              <input type="number" name="clases_grupales_mes" value="0" min="0" max="60" required></label>
+            <label class="campo">Quejas en los últimos 6 meses
+              <input type="number" name="quejas_6m" value="3" min="0" max="50" required></label>
+            <label class="campo">Cuota mensual en S/ (30 a 400)
+              <input type="number" name="cuota_mensual" value="79" min="30" max="400" step="any" required></label>
+            <label class="campo">Meses de antigüedad
+              <input type="number" name="meses_antiguedad" value="3" min="0" max="120" step="any" required></label>
+            <label class="campo">Plan
+              <select name="plan">
+                <option value="Basico">Básico</option>
+                <option value="Estandar">Estándar</option>
+                <option value="Premium">Premium</option>
+              </select></label>
+            <label class="campo">¿Paga con débito automático?
+              <select name="pago_automatico">
+                <option value="No">No</option>
+                <option value="Si">Sí</option>
+              </select></label>
+          </div>
 
-      <button type="submit">Predecir</button>
-    </form>
+          <button class="predecir" type="submit">Predecir riesgo</button>
+        </form>
 
-    <div id="resultado"></div>
+        <div id="resultado" class="resultado" hidden></div>
+      </div>
+    </section>
+
+    <!-- Barra vertical de la derecha: dos iconos, uno arriba (chat) y otro abajo (formulario). -->
+    <nav class="rail" aria-label="Cambiar de vista">
+      <button id="btn-chat" class="btn-chat activo" type="button" title="Asistente" aria-label="Asistente" aria-pressed="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.7 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>
+      </button>
+      <button id="btn-formulario" class="btn-formulario" type="button" title="Formulario" aria-label="Formulario" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 11h6M9 15h6"/></svg>
+      </button>
+    </nav>
   </div>
 
   <script>
-    const formulario = document.getElementById("formulario");
-    const resultado = document.getElementById("resultado");
+    // ---------- Iconos (SVG fijos, sin dependencias externas) ----------
+    const ICONOS = {
+      bot: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01M9 17h6"/></svg>',
+      usuario: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>',
+    };
 
-    // Estos campos son numeros; el resto (plan, pago_automatico) son texto
-    const CAMPOS_NUMERICOS = ["visitas_mes", "clases_grupales_mes", "quejas_6m",
-                              "cuota_mensual", "meses_antiguedad"];
-
-    // Nombres en español para mostrar qué datos faltan
+    const CAMPOS_NUMERICOS = ["visitas_mes", "clases_grupales_mes", "quejas_6m", "cuota_mensual", "meses_antiguedad"];
     const NOMBRES = {
       visitas_mes: "visitas al mes", clases_grupales_mes: "clases grupales al mes",
       quejas_6m: "quejas en 6 meses", cuota_mensual: "cuota mensual",
-      meses_antiguedad: "meses de antigüedad", plan: "plan",
-      pago_automatico: "pago automático",
+      meses_antiguedad: "meses de antigüedad", plan: "plan", pago_automatico: "pago automático",
     };
+    const SALUDO = [
+      "Hola, soy el asistente del predictor. Te pido los datos del socio y calculo su riesgo de abandono.",
+      "",
+      "Puedes responder todo en un solo mensaje, escribiendo tu texto:",
+      "• Visitas al mes (0 a 31)",
+      "• Clases grupales al mes",
+      "• Quejas en los últimos 6 meses",
+      "• Cuota mensual en S/ (30 a 400)",
+      "• Meses de antigüedad",
+      "• Plan: Básico, Estándar o Premium",
+      "• ¿Paga con débito automático? Sí o No",
+      "",
+      "Ejemplo: \"2 visitas, 0 clases, 3 quejas, S/ 79, 3 meses, plan básico, sin débito\".",
+      "Si no sabes algún dato, déjalo fuera y te lo pregunto.",
+    ].join("\n");
 
-    function mostrar(clase, html) {
-      resultado.className = clase;
-      resultado.innerHTML = html;
-      resultado.style.display = "block";
+    const $ = (id) => document.getElementById(id);
+    const vistaChat = $("vista-chat");
+    const vistaFormulario = $("vista-formulario");
+    const btnChat = $("btn-chat");
+    const btnFormulario = $("btn-formulario");
+    const mensajes = $("mensajes");
+    const textoChat = $("texto-chat");
+    const entrada = $("entrada");
+    const btnEnviar = $("enviar");
+    const btnMic = $("mic");
+    const btnNueva = $("nueva");
+    const formulario = $("formulario");
+    const resultado = $("resultado");
+    let sesion = localStorage.getItem("sesion_asistente");
+
+    // ---------- Cambiar de vista (los dos iconos de la derecha) ----------
+    function mostrarVista(vista) {
+      const enChat = vista === "chat";
+      vistaChat.hidden = !enChat;
+      vistaFormulario.hidden = enChat;
+      btnChat.classList.toggle("activo", enChat);
+      btnFormulario.classList.toggle("activo", !enChat);
+      btnChat.setAttribute("aria-pressed", String(enChat));
+      btnFormulario.setAttribute("aria-pressed", String(!enChat));
+    }
+    btnChat.addEventListener("click", () => { mostrarVista("chat"); textoChat.focus(); });
+    btnFormulario.addEventListener("click", () => mostrarVista("formulario"));
+
+    // ---------- Chat ----------
+    function crearAvatar(tipo) {
+      const avatar = document.createElement("div");
+      avatar.className = "avatar " + tipo;
+      avatar.innerHTML = tipo === "ia" ? ICONOS.bot : ICONOS.usuario;
+      return avatar;
     }
 
-    function mostrarPrediccion(prediccion) {
-      const porcentaje = (prediccion.probabilidad * 100).toFixed(1);
-      if (prediccion.abandona) {
-        mostrar("riesgo", "<b>Riesgo ALTO de abandono</b><br>Probabilidad: " + porcentaje + " %");
-      } else {
-        mostrar("fiel", "<b>Socio fiel</b><br>Probabilidad de abandono: " + porcentaje + " %");
+    function horaActual() {
+      return new Date().toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" });
+    }
+
+    // tipo: "usuario" (izquierda) o "ia" (derecha). Devuelve la burbuja por si hay que agregarle algo.
+    function agregarMensaje(tipo, texto) {
+      const fila = document.createElement("div");
+      fila.className = "fila " + tipo;
+
+      const burbuja = document.createElement("div");
+      burbuja.className = "burbuja";
+      const cuerpo = document.createElement("div");
+      cuerpo.className = "texto";
+      cuerpo.textContent = texto;
+      const hora = document.createElement("div");
+      hora.className = "hora";
+      hora.textContent = horaActual();
+      burbuja.append(cuerpo, hora);
+
+      if (tipo === "ia") fila.append(burbuja, crearAvatar("ia"));
+      else fila.append(crearAvatar("usuario"), burbuja);
+
+      mensajes.append(fila);
+      mensajes.scrollTop = mensajes.scrollHeight;
+      return burbuja;
+    }
+
+    function mostrarEscribiendo() {
+      const fila = document.createElement("div");
+      fila.className = "fila ia";
+      const burbuja = document.createElement("div");
+      burbuja.className = "burbuja";
+      const puntos = document.createElement("div");
+      puntos.className = "puntos";
+      puntos.innerHTML = "<span></span><span></span><span></span>";
+      burbuja.append(puntos);
+      fila.append(burbuja, crearAvatar("ia"));
+      mensajes.append(fila);
+      mensajes.scrollTop = mensajes.scrollHeight;
+      return fila;
+    }
+
+    // Agrega una tarjeta con el riesgo dentro de la burbuja de la IA
+    function agregarPrediccion(burbuja, prediccion) {
+      const tarjeta = document.createElement("div");
+      const pct = (prediccion.probabilidad * 100).toFixed(1);
+      tarjeta.className = "tarjeta-resultado " + (prediccion.abandona ? "riesgo" : "fiel");
+      const titulo = document.createElement("b");
+      titulo.textContent = prediccion.abandona ? "Riesgo ALTO de abandono" : "Socio fiel";
+      const detalle = document.createElement("div");
+      detalle.textContent = "Probabilidad de abandono: " + pct + " %";
+      tarjeta.append(titulo, detalle);
+      burbuja.insertBefore(tarjeta, burbuja.querySelector(".hora"));
+    }
+
+    // Botón dentro de la burbuja para ir al formulario ya lleno
+    function agregarBotonFormulario(burbuja) {
+      const boton = document.createElement("button");
+      boton.type = "button";
+      boton.className = "ir-formulario";
+      boton.textContent = "Ver formulario →";
+      boton.addEventListener("click", () => mostrarVista("formulario"));
+      burbuja.insertBefore(boton, burbuja.querySelector(".hora"));
+    }
+
+    // Pone en el formulario los datos que detectó el asistente
+    function llenarFormulario(campos) {
+      Object.entries(campos).forEach(([nombre, valor]) => {
+        const campo = formulario.elements[nombre];
+        if (campo) campo.value = String(valor);
+      });
+    }
+
+    async function enviarMensaje() {
+      const texto = textoChat.value.trim();
+      if (!texto) return;
+      textoChat.value = "";
+      textoChat.style.height = "auto";
+      agregarMensaje("usuario", texto);
+      btnEnviar.disabled = true;
+      const escribiendo = mostrarEscribiendo();
+
+      try {
+        const respuesta = await fetch("/asistente", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ mensaje: texto, sesion_id: sesion }),
+        });
+        const datos = await respuesta.json();
+        escribiendo.remove();
+
+        if (!respuesta.ok) {
+          agregarMensaje("ia", typeof datos.detail === "string"
+            ? datos.detail : "No pude procesar el texto. Intenta de nuevo.");
+        } else {
+          sesion = datos.sesion_id;
+          localStorage.setItem("sesion_asistente", sesion);
+          let textoIA = datos.respuesta;
+          if (datos.faltan && datos.faltan.length) {
+            textoIA += "\n\nFaltan datos: " + datos.faltan.map((f) => NOMBRES[f] || f).join(", ") + ".";
+          }
+          const burbuja = agregarMensaje("ia", textoIA);
+          if (datos.campos && Object.keys(datos.campos).length) {
+            llenarFormulario(datos.campos);
+            agregarBotonFormulario(burbuja);
+          }
+          if (datos.prediccion) agregarPrediccion(burbuja, datos.prediccion);
+        }
+      } catch (error) {
+        escribiendo.remove();
+        agregarMensaje("ia", "No se pudo conectar con el servidor.");
       }
+      btnEnviar.disabled = false;
+      textoChat.focus();
+    }
+
+    entrada.addEventListener("submit", (evento) => { evento.preventDefault(); enviarMensaje(); });
+    textoChat.addEventListener("keydown", (evento) => {
+      if (evento.key === "Enter" && !evento.shiftKey) { evento.preventDefault(); enviarMensaje(); }
+    });
+    textoChat.addEventListener("input", () => {
+      textoChat.style.height = "auto";
+      textoChat.style.height = Math.min(textoChat.scrollHeight, 120) + "px";
+    });
+
+    btnNueva.addEventListener("click", () => {
+      localStorage.removeItem("sesion_asistente");
+      sesion = null;
+      mensajes.replaceChildren();
+      agregarMensaje("ia", SALUDO);
+    });
+
+    // ---------- Dictado con el micrófono (reconocimiento de voz del navegador; en Chrome lo procesa Google) ----------
+    const Reconocimiento = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (Reconocimiento) {
+      const reconocedor = new Reconocimiento();
+      reconocedor.lang = "es-PE";
+      reconocedor.continuous = true;
+      reconocedor.interimResults = false;
+
+      // Pone lo dictado en la caja (no envía nada): el usuario lo revisa y luego pulsa enviar.
+      reconocedor.onresult = (evento) => {
+        let dictado = "";
+        for (let i = evento.resultIndex; i < evento.results.length; i++) {
+          if (evento.results[i].isFinal) dictado += evento.results[i][0].transcript;
+        }
+        textoChat.value = [textoChat.value.trim(), dictado.trim()].filter(Boolean).join(" ");
+        textoChat.dispatchEvent(new Event("input"));
+      };
+      reconocedor.onend = () => btnMic.classList.remove("grabando");
+      reconocedor.onerror = (evento) => {
+        btnMic.classList.remove("grabando");
+        if (evento.error === "not-allowed") {
+          agregarMensaje("ia", "Permite el uso del micrófono en el navegador para dictar.");
+        }
+      };
+
+      btnMic.addEventListener("click", () => {
+        if (btnMic.classList.contains("grabando")) {
+          reconocedor.stop();
+          return;
+        }
+        try {
+          reconocedor.start();
+          btnMic.classList.add("grabando");
+        } catch (error) {
+          btnMic.classList.remove("grabando");
+        }
+      });
+    } else {
+      btnMic.hidden = true;                       // navegador sin dictado (p. ej. Firefox): se oculta el micrófono
+    }
+
+    // ---------- Formulario (predicción directa con /predict) ----------
+    function pintarResultado(clase, titulo, lineas) {
+      resultado.className = "resultado " + clase;
+      resultado.replaceChildren();
+      const t = document.createElement("b");
+      t.textContent = titulo;
+      resultado.append(t);
+      lineas.forEach((linea) => {
+        const p = document.createElement("div");
+        p.textContent = linea;
+        resultado.append(p);
+      });
+      resultado.hidden = false;
     }
 
     formulario.addEventListener("submit", async (evento) => {
@@ -126,66 +473,27 @@
 
         // 3. Mostrar el resultado
         if (!respuesta.ok) {                         // 422 = dato fuera de rango
-          const detalle = Array.isArray(json.detail)
-            ? json.detail.map((e) => e.loc.join(".") + ": " + e.msg).join("<br>")
-            : json.detail;
-          mostrar("error", "<b>Revisa los datos</b><br>" + detalle);
+          const lineas = Array.isArray(json.detail)
+            ? json.detail.map((e) => e.loc.join(".") + ": " + e.msg)
+            : [String(json.detail)];
+          pintarResultado("error", "Revisa los datos", lineas);
           return;
         }
-        mostrarPrediccion(json);
-      } catch (error) {
-        mostrar("error", "No se pudo conectar con la API. ¿Está encendida?");
-      }
-    });
-
-    // ---------- Asistente (texto libre: escrito o dictado con Handy) ----------
-    const textoAsistente = document.getElementById("texto-asistente");
-    const botonAsistente = document.getElementById("boton-asistente");
-    const respuestaAsistente = document.getElementById("respuesta-asistente");
-    let sesionAsistente = localStorage.getItem("sesion_asistente");
-
-    // Pone en el formulario los datos que detectó el asistente
-    function llenarFormulario(campos) {
-      Object.entries(campos).forEach(([nombre, valor]) => {
-        const campo = formulario.elements[nombre];
-        if (campo) campo.value = String(valor);
-      });
-    }
-
-    botonAsistente.addEventListener("click", async () => {
-      const texto = textoAsistente.value.trim();
-      if (!texto) return;
-      botonAsistente.disabled = true;
-      respuestaAsistente.textContent = "Pensando...";
-
-      try {
-        const respuesta = await fetch("/asistente", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ mensaje: texto, sesion_id: sesionAsistente }),
-        });
-        const datos = await respuesta.json();
-
-        if (!respuesta.ok) {
-          respuestaAsistente.textContent = typeof datos.detail === "string"
-            ? datos.detail : "No pude procesar el texto. Intenta de nuevo.";
+        const pct = (json.probabilidad * 100).toFixed(1);
+        if (json.abandona) {
+          pintarResultado("riesgo", "Riesgo ALTO de abandono", ["Probabilidad: " + pct + " %"]);
         } else {
-          sesionAsistente = datos.sesion_id;
-          localStorage.setItem("sesion_asistente", sesionAsistente);
-          let texto_respuesta = datos.respuesta;
-          if (datos.campos) llenarFormulario(datos.campos);
-          if (datos.faltan && datos.faltan.length) {
-            const nombres = datos.faltan.map((f) => NOMBRES[f] || f).join(", ");
-            texto_respuesta += "\n\nFaltan datos: " + nombres + ".";
-          }
-          respuestaAsistente.textContent = texto_respuesta;
-          if (datos.prediccion) mostrarPrediccion(datos.prediccion);
+          pintarResultado("fiel", "Socio fiel", ["Probabilidad de abandono: " + pct + " %"]);
         }
       } catch (error) {
-        respuestaAsistente.textContent = "No se pudo conectar con el servidor.";
+        pintarResultado("error", "No se pudo conectar con la API", ["¿Está encendida?"]);
       }
-      botonAsistente.disabled = false;
     });
+
+    // ---------- Inicio: avatar de la cabecera, saludo y vista del chat ----------
+    $("avatar-cabecera").replaceWith(crearAvatar("ia"));
+    agregarMensaje("ia", SALUDO);
+    mostrarVista("chat");
   </script>
 </body>
 </html>
