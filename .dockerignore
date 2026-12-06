@@ -3,3 +3,5 @@
 .git/
 backend/models/
 README.md
+**/.env
+backend/tests/

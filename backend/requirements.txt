@@ -5,3 +5,7 @@ scikit-learn==1.7.2
 pandas==2.3.2
 numpy==2.5.1
 joblib==1.5.2
+langchain==1.5.2
+langgraph==1.2.24
+langchain-google-genai==4.5.4
+python-dotenv==1.2.4

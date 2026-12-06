@@ -15,15 +15,37 @@
     button { width: 100%; margin-top: 20px; padding: 12px; font-size: 16px; color: #fff;
              background: #2563eb; border: 0; border-radius: 8px; cursor: pointer; }
     button:hover { background: #1d4ed8; }
+    button:disabled { opacity: .5; cursor: wait; }
     #resultado { margin-top: 20px; padding: 16px; border-radius: 8px; display: none; font-size: 16px; }
     .riesgo { background: #fee2e2; color: #991b1b; }
     .fiel { background: #dcfce7; color: #166534; }
     .error { background: #fef9c3; color: #854d0e; }
+    .asistente { margin-bottom: 18px; padding: 14px; background: #f8fafc; border: 1px solid #e2e8f0;
+                 border-radius: 10px; }
+    .asistente h2 { font-size: 16px; margin: 0 0 6px; }
+    .asistente p { font-size: 13px; color: #475569; margin: 0 0 8px; }
+    .asistente textarea { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid #cbd5e1;
+                          border-radius: 6px; font-size: 15px; font-family: inherit; }
+    .asistente button { margin-top: 8px; padding: 10px; font-size: 15px; }
+    #respuesta-asistente { margin-top: 10px; font-size: 14px; white-space: pre-wrap; }
+    .separador { text-align: center; font-size: 13px; color: #64748b; margin: 16px 0 4px; }
   </style>
 </head>
 <body>
   <div class="tarjeta">
     <h1>¿Abandonará el socio del gimnasio?</h1>
+
+    <section class="asistente">
+      <h2>Asistente</h2>
+      <p>Escribe o pega la descripción del socio (por ejemplo, el texto dictado con Handy) o haz una pregunta.
+         El asistente llena el formulario y calcula el riesgo.</p>
+      <textarea id="texto-asistente" rows="3" maxlength="1000"
+                placeholder="Ej.: Socio con 2 visitas al mes, 3 quejas, plan básico y sin débito automático"></textarea>
+      <button id="boton-asistente" type="button">Analizar con el asistente</button>
+      <div id="respuesta-asistente"></div>
+    </section>
+
+    <div class="separador">o llena el formulario directamente</div>
 
     <form id="formulario">
       <label>Visitas al mes (0 a 31)
@@ -62,10 +84,27 @@
     const CAMPOS_NUMERICOS = ["visitas_mes", "clases_grupales_mes", "quejas_6m",
                               "cuota_mensual", "meses_antiguedad"];
 
+    // Nombres en español para mostrar qué datos faltan
+    const NOMBRES = {
+      visitas_mes: "visitas al mes", clases_grupales_mes: "clases grupales al mes",
+      quejas_6m: "quejas en 6 meses", cuota_mensual: "cuota mensual",
+      meses_antiguedad: "meses de antigüedad", plan: "plan",
+      pago_automatico: "pago automático",
+    };
+
     function mostrar(clase, html) {
       resultado.className = clase;
       resultado.innerHTML = html;
       resultado.style.display = "block";
+    }
+
+    function mostrarPrediccion(prediccion) {
+      const porcentaje = (prediccion.probabilidad * 100).toFixed(1);
+      if (prediccion.abandona) {
+        mostrar("riesgo", "<b>Riesgo ALTO de abandono</b><br>Probabilidad: " + porcentaje + " %");
+      } else {
+        mostrar("fiel", "<b>Socio fiel</b><br>Probabilidad de abandono: " + porcentaje + " %");
+      }
     }
 
     formulario.addEventListener("submit", async (evento) => {
@@ -93,15 +132,59 @@
           mostrar("error", "<b>Revisa los datos</b><br>" + detalle);
           return;
         }
-        const porcentaje = (json.probabilidad * 100).toFixed(1);
-        if (json.abandona) {
-          mostrar("riesgo", "<b>Riesgo ALTO de abandono</b><br>Probabilidad: " + porcentaje + " %");
-        } else {
-          mostrar("fiel", "<b>Socio fiel</b><br>Probabilidad de abandono: " + porcentaje + " %");
-        }
+        mostrarPrediccion(json);
       } catch (error) {
         mostrar("error", "No se pudo conectar con la API. ¿Está encendida?");
       }
+    });
+
+    // ---------- Asistente (texto libre: escrito o dictado con Handy) ----------
+    const textoAsistente = document.getElementById("texto-asistente");
+    const botonAsistente = document.getElementById("boton-asistente");
+    const respuestaAsistente = document.getElementById("respuesta-asistente");
+    let sesionAsistente = localStorage.getItem("sesion_asistente");
+
+    // Pone en el formulario los datos que detectó el asistente
+    function llenarFormulario(campos) {
+      Object.entries(campos).forEach(([nombre, valor]) => {
+        const campo = formulario.elements[nombre];
+        if (campo) campo.value = String(valor);
+      });
+    }
+
+    botonAsistente.addEventListener("click", async () => {
+      const texto = textoAsistente.value.trim();
+      if (!texto) return;
+      botonAsistente.disabled = true;
+      respuestaAsistente.textContent = "Pensando...";
+
+      try {
+        const respuesta = await fetch("/asistente", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ mensaje: texto, sesion_id: sesionAsistente }),
+        });
+        const datos = await respuesta.json();
+
+        if (!respuesta.ok) {
+          respuestaAsistente.textContent = typeof datos.detail === "string"
+            ? datos.detail : "No pude procesar el texto. Intenta de nuevo.";
+        } else {
+          sesionAsistente = datos.sesion_id;
+          localStorage.setItem("sesion_asistente", sesionAsistente);
+          let texto_respuesta = datos.respuesta;
+          if (datos.campos) llenarFormulario(datos.campos);
+          if (datos.faltan && datos.faltan.length) {
+            const nombres = datos.faltan.map((f) => NOMBRES[f] || f).join(", ");
+            texto_respuesta += "\n\nFaltan datos: " + nombres + ".";
+          }
+          respuestaAsistente.textContent = texto_respuesta;
+          if (datos.prediccion) mostrarPrediccion(datos.prediccion);
+        }
+      } catch (error) {
+        respuestaAsistente.textContent = "No se pudo conectar con el servidor.";
+      }
+      botonAsistente.disabled = false;
     });
   </script>
 </body>
